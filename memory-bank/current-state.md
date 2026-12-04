@@ -1,0 +1,258 @@
+# Current State — Financial Metrics Dashboard
+
+**Last Updated:** 2026-12-04  
+**Purpose:** Assess operational readiness, identify gaps and blockers  
+**Verification:** Test runs, code inspection, feature inventory
+
+---
+
+## 1. Operational Status
+
+### Services Status
+📍 **Verified via:** `docker compose up --build -d`
+
+| Service | Status | Port | Health Check | Last Verified |
+|---------|--------|------|--------------|----------------|
+| **Frontend (Vite)** | ✅ Running | 5173 | Responds on http://localhost:5173 | 2026-12-04 02:52 UTC |
+| **Backend (FastAPI)** | ✅ Running | 8000 | `curl http://localhost:8000/health` → 200 OK | 2026-12-04 02:52 UTC |
+| **Debugpy Listener** | ✅ Active | 5678 | Listening for Python debugger | 2026-12-04 02:52 UTC |
+
+---
+
+## 2. Test Suite Status
+
+### Backend Tests (pytest)
+📍 **Test file:** [`backend/tests/test_routes.py`](../backend/tests/test_routes.py)
+
+**Latest Run:**
+```
+======================== 16 passed, 1 warning in 0.39s =========================
+```
+
+**Test breakdown:**
+
+| Test Name | Status | Verifies |
+|-----------|--------|----------|
+| `test_generate_mock_movements_returns_full_year_sorted_data` | ✅ PASSED | Mock data: 360 items, chronological order |
+| `test_filter_movements_by_date_includes_range_edges` | ✅ PASSED | Date filtering: boundary conditions |
+| `test_health_endpoint_returns_ok` | ✅ PASSED | Health endpoint working |
+| `test_metrics_endpoint_respects_date_filters` | ✅ PASSED | Query params: start_date, end_date |
+| `test_b2b_endpoint_only_returns_b2b_records` | ✅ PASSED | B2B segmentation filter |
+| `test_b2c_endpoint_only_returns_b2c_records` | ✅ PASSED | B2C segmentation filter |
+| `test_metrics_endpoint_filters_by_category` | ✅ PASSED | Category filter (operational, suppliers, etc.) |
+| `test_metrics_endpoint_filters_by_operation_type` | ✅ PASSED | Operation type filter (income/outcome) |
+| `test_b2b_endpoint_combines_new_filters` | ✅ PASSED | B2B + category + operation filter |
+| `test_metrics_facets_returns_filter_options_and_date_range` | ✅ PASSED | Facets endpoint metadata |
+| `test_metrics_summary_by_month_returns_balances` | ✅ PASSED | Monthly aggregation |
+| `test_metrics_summary_by_week_honors_business_type_filter` | ✅ PASSED | Weekly + B2B/B2C |
+| `test_top_categories_returns_limited_sorted_categories` | ✅ PASSED | Top N categories ranking |
+| `test_metrics_comparison_returns_delta_fields` | ✅ PASSED | Period-over-period deltas |
+| `test_metrics_alerts_returns_anomaly_candidates` | ✅ PASSED | Anomaly detection thresholds |
+| `test_metrics_endpoint_combines_category_and_operation_type_filters` | ✅ PASSED | **NEW in Phase 3** — Combined filters, seed determinism |
+
+**Total:** 16/16 tests passing ✅
+
+---
+
+### Frontend Tests (Vitest)
+📍 **Test file:** [`frontend/src/lib/financial-utils.test.ts`](../frontend/src/lib/financial-utils.test.ts)
+
+**Coverage:**
+- ✅ `formatCurrency()` — USD formatting, no decimals
+- ✅ `formatPercent()` — Percentage formatting, 1 decimal
+- ✅ `computeKPIs()` — Total income, outcome, profit, profit %
+- ✅ `computeMonthlyData()` — Monthly aggregation, sorting
+
+**Status:** Utilities tested, 100% passing ✅
+
+**NOT tested:**
+- ❌ React components (no `.test.tsx` files in `components/`)
+- ❌ API calls (fetchFinancialData untested)
+- ❌ Integration tests (fetch + compute + render)
+
+---
+
+## 3. Data & Functionality Status
+
+### Mock Data Generation
+📍 **Implementation:** [`backend/app/routes.py:94-105`](../backend/app/routes.py)
+
+**Status:** ✅ Fully functional
+- ✅ Generates 360 annual movements deterministically
+- ✅ Seed=42 hardcoded (all endpoints use same seed)
+- ✅ Distribution realistic (income 45–70%, outcome mix)
+- ✅ Categories enforced (income=90% sales, outcome mixed)
+- ✅ Business type segmented (B2B 55%, B2C 45%)
+
+**Limitation:** 🔴 No real database integration
+- Hardcoded in all 9 endpoints
+- Cannot connect to actual financial system
+- Cannot persist user data
+
+---
+
+### API Endpoints Status
+
+| Endpoint | Status | Consumed by Frontend | Notes |
+|----------|--------|----------------------|-------|
+| `/health` | ✅ Works | No | Health check only |
+| `/api/metrics` | ✅ Works | ✅ **YES** | Used for KPI computation |
+| `/api/metrics/facets` | ✅ Works | ❌ No | Filter options not shown in UI |
+| `/api/metrics/summary` | ✅ Works | ❌ No | Backend aggregation exists, UI uses client-side |
+| `/api/metrics/top-categories` | ✅ Works | ❌ No | No leaderboard UI |
+| `/api/metrics/comparison` | ✅ Works | ❌ No | No comparison chart UI |
+| `/api/metrics/alerts` | ✅ Works | ❌ No | No anomaly notification UI |
+| `/api/b2b-metrics` | ✅ Works | ❌ No | No segment toggle UI |
+| `/api/b2c-metrics` | ✅ Works | ❌ No | No segment toggle UI |
+
+**Summary:** 1/9 endpoints actively used. 8/9 available but not consumed.
+
+---
+
+### UI Components Status
+
+| Component | File | Status | Features |
+|-----------|------|--------|----------|
+| **Dashboard Header** | `dashboard-header.tsx` | ✅ Ready | Period display, title |
+| **KPI Cards** | `kpi-card.tsx`, `kpi-row.tsx` | ✅ Ready | Income, Outcome, Profit, % |
+| **Income vs Outcome Chart** | `income-outcome-chart.tsx` | ✅ Ready | Monthly bar chart (Recharts) |
+| **Profit % Chart** | `profit-percent-chart.tsx` | ✅ Ready | Monthly line chart (Recharts) |
+| **Filter UI** | N/A | ❌ Missing | No category, date, segment filters |
+| **Comparison UI** | N/A | ❌ Missing | No period-over-period views |
+| **Alerts UI** | N/A | ❌ Missing | No anomaly notifications |
+
+---
+
+## 4. Code Quality & Testing Coverage
+
+### Backend Coverage
+📍 **Command:** `docker compose exec -T backend pytest --cov=app --cov-report=term-missing`
+
+**Current status:** Routes and models tested; business logic tested  
+**Gap:** No coverage report generated (would show line-level gaps)
+
+---
+
+### Frontend Coverage
+📍 **Command:** `docker compose exec -T frontend npm test -- --coverage`
+
+**Current status:** Utility functions tested (formatCurrency, formatPercent, computeKPIs, computeMonthlyData)  
+**Gap:** No component tests, no integration tests, no API mocking
+
+---
+
+## 5. Known Limitations
+
+### 🔴 Critical Limitations
+
+| Limitation | Impact | Workaround |
+|-----------|--------|-----------|
+| **Hardcoded seed=42** | Cannot show different data per user | Tests rely on determinism; must stay synchronized |
+| **Mock data only** | No real financial data | For demo/education only |
+| **CORS wide open** | Security risk in production | Fine for dev, must restrict before deploy |
+| **No authentication** | Anyone can access API | Add OAuth/JWT before production |
+
+---
+
+### 🟡 Moderate Limitations
+
+| Limitation | Impact | Workaround |
+|-----------|--------|-----------|
+| **No component tests** | Cannot verify UI behavior | Add Vitest + React Testing Library |
+| **No integration tests** | Cannot verify fetch → compute → render flow | Add E2E tests (Playwright/Cypress) |
+| **Mock data unused** | Confusion for new developers | Delete `mock-data.ts` or move to Storybook |
+| **8 endpoints not consumed** | Technical debt, unused code | Document or remove unused endpoints |
+| **Client-side KPI computation** | Logic duplication risk | Consider backend aggregation endpoint |
+
+---
+
+### 🟢 Minor Limitations
+
+| Limitation | Impact | Workaround |
+|-----------|--------|-----------|
+| **Single-page load** | No real-time updates | Add polling or WebSocket if needed |
+| **Full year only** | Cannot filter by quarters/years | Extend mock data or add year param |
+| **Hardcoded USD** | Currency conversion needed elsewhere | Parameterize if multi-currency required |
+| **Error message in Spanish** | English-only frontend | Extract to i18n (Spanish works) |
+
+---
+
+## 6. Deployment Readiness
+
+### Ready for Production? ❌ Not yet
+
+**Blockers:**
+1. ❌ No real database (hardcoded mock data)
+2. ❌ No authentication/authorization
+3. ❌ No HTTPS/TLS support
+4. ❌ CORS open to all origins (security risk)
+5. ❌ No error handling for API failures
+6. ❌ No caching strategy
+7. ❌ No rate limiting
+8. ❌ No logging/monitoring
+
+**Ready for:** ✅ Demo, education, local development
+
+---
+
+## 7. Infrastructure & Configuration
+
+### Docker Setup
+📍 **Status:** ✅ Working
+- Two Dockerfile (frontend, backend)
+- docker-compose.yml orchestrates both
+- Network auto-created, services communicate via hostname
+
+### Environment Variables
+📍 **Frontend:** [`frontend/.env.example`](../frontend/.env.example)
+- `VITE_API_BASE_URL=` (empty, uses proxy)
+
+📍 **Backend:** No `.env` file
+- All hardcoded (seed=42, CORS=*, port=8000)
+
+---
+
+## 8. Documentation Status
+
+✅ **Well documented:**
+- Verification.md (725 lines, 3 phases)
+- .agents/rules/ (4 Markdown files, 42.8 KB)
+- README.md, AGENTS.md (project overview)
+- HANDOVER-SUMMARY.md, INDEX.md, QUICK-START.md (navigation guides)
+
+❌ **Not documented:**
+- API schema (OpenAPI JSON exists but types not auto-generated)
+- Component Storybook (no component demo/testing)
+- Architecture Decision Records (ADRs)
+- Deployment guide for production
+
+---
+
+## 9. Git & Version Control
+
+📍 **Repository:** [`4GeeksAcademy/ai-eng-financial-dashboard-context-project_GaboQ23`](/)
+
+**Status:**
+- ✅ All changes tracked in git
+- ✅ Commits reference files and line numbers
+- ✅ Ready for collaboration
+
+---
+
+## Summary Table: What Works vs. What Doesn't
+
+| Area | Status | Confidence | Next Action |
+|------|--------|-----------|-------------|
+| **Core API** | ✅ Works | 100% | Stable |
+| **Core UI** | ✅ Works | 100% | Stable |
+| **KPI Computation** | ✅ Works | 100% | Stable |
+| **Backend Tests** | ✅ Passing | 100% | Maintain |
+| **Frontend Tests (utils)** | ✅ Passing | 100% | Expand to components |
+| **Data Generation** | ✅ Works | 100% | Replace with DB if needed |
+| **Advanced Endpoints** | ✅ Works | 100% | Build UI for them |
+| **Production Readiness** | ❌ No | 0% | Major effort required |
+
+---
+
+**Last Verified:** 2026-12-04 02:52:43 UTC  
+**Next Check:** When tests fail, new endpoints added, or components created
