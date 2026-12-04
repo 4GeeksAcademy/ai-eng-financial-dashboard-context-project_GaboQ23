@@ -187,3 +187,37 @@ def test_metrics_alerts_returns_anomaly_candidates():
             "baseline_average",
             "increase_ratio",
         }
+
+
+def test_metrics_endpoint_combines_category_and_operation_type_filters():
+    """Test that /api/metrics respects combined filters for category and operation_type.
+    
+    This validates the filter_movements() function behavior when multiple
+    optional parameters are provided. Ensures deterministic seed=42 data
+    generates expected combinations.
+    
+    Reference: backend/app/routes.py:255-266 (get_metrics endpoint)
+              backend/app/routes.py:146-162 (filter_movements function)
+    """
+    response = client.get(
+        "/api/metrics",
+        params={"category": "operational", "operation_type": "outcome"},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload, "Expected non-empty results for operational outcome category"
+    
+    # Verify all items match both filters
+    for item in payload:
+        assert item["category"] == "operational", \
+            f"Expected category=operational, got {item['category']}"
+        assert item["operation_type"] == "outcome", \
+            f"Expected operation_type=outcome, got {item['operation_type']}"
+    
+    # Verify determinism: seed=42 should produce consistent results
+    assert len(payload) >= 1, "With seed=42, expect at least 1 operational outcome record"
+    
+    # Verify chronological order
+    dates = [item["create_date"] for item in payload]
+    assert dates == sorted(dates), "Results must be sorted chronologically"

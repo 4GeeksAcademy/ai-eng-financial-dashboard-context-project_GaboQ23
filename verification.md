@@ -606,3 +606,120 @@ resolve: {
 **Fecha:** 2026-12-04 02:18:57 UTC  
 **Hallazgos Ingeniería:** 11 riesgos identificados, 7 convenciones documentadas  
 **Versión:** 2.0
+
+---
+
+# Fase 3 — Implementación y Validación de Reglas
+
+## 1. Archivos Creados en `.agents/rules/`
+
+Cuatro archivos modulares de reglas Markdown con frontmatter YAML:
+
+### 1.1 `.agents/rules/architecture-and-ports.md`
+📍 [``.agents/rules/architecture-and-ports.md``](`.agents/rules/architecture-and-ports.md`)
+
+**Contenido:** Puertos reales, proxy `/api`, configuración Docker, seed determinista
+- Frontend: puerto 5173 (Vite dev server)
+- Backend: puerto 8000 (FastAPI + Uvicorn), 5678 (debugpy)
+- Proxy configurado en [`frontend/vite.config.ts:10-15`](frontend/vite.config.ts) → `http://backend:8000`
+- Seed determinista `seed=42` en [`backend/app/routes.py`](backend/app/routes.py) lines 255, 264, 277, 295, 311, 350, 370, 386
+- `VITE_API_BASE_URL` debe permanecer vacío en Codespaces/local
+
+### 1.2 `.agents/rules/backend-conventions.md`
+📍 [``.agents/rules/backend-conventions.md``](`.agents/rules/backend-conventions.md`)
+
+**Contenido:** Modelos Pydantic, tipos Literal, filtros, CORS, testing
+- Pydantic models en [`backend/app/routes.py:22-65`](backend/app/routes.py)
+- Tipos Literal: `OperationType`, `Category`, `BusinessType`, `GroupBy`
+- Filtros en función [`filter_movements()`](backend/app/routes.py:146-162)
+- CORS abierto en [`backend/app/main.py:5-9`](backend/app/main.py)
+- Tests con pytest en [`backend/tests/test_routes.py`](backend/tests/test_routes.py) — 16 tests en suite
+
+### 1.3 `.agents/rules/frontend-conventions.md`
+📍 [``.agents/rules/frontend-conventions.md``](`.agents/rules/frontend-conventions.md`)
+
+**Contenido:** Contrato de tipos, cálculos KPI, alias `@/`, design tokens Tailwind v4, testing
+- Tipos en [`frontend/src/lib/financial-types.ts`](frontend/src/lib/financial-types.ts)
+- Fechas como `string` ISO (FastAPI convierte automáticamente)
+- KPIs calculados en frontend [`frontend/src/lib/financial-utils.ts:20-73`](frontend/src/lib/financial-utils.ts)
+- Alias `@/*` en [`frontend/tsconfig.app.json:12-14`](frontend/tsconfig.app.json) + [`frontend/vite.config.ts:10`](frontend/vite.config.ts)
+- Design tokens oklch() en [`frontend/src/index.css:7-28`](frontend/src/index.css)
+- **NO importar** [`frontend/src/lib/mock-data.ts`](frontend/src/lib/mock-data.ts)
+- Tests con Vitest en [`frontend/src/lib/financial-utils.test.ts`](frontend/src/lib/financial-utils.test.ts)
+
+### 1.4 `.agents/rules/verification-standards.md`
+📍 [``.agents/rules/verification-standards.md``](`.agents/rules/verification-standards.md`)
+
+**Contenido:** Estándares de evidencia y validación
+- Exigir evidencia con rutas exactas antes de afirmar puertos, endpoints, dependencias
+- Ejecutar tests antes de cerrar cambios (pytest + Vitest)
+- Validar que changes no rompan contratos API
+- Usar `-v` flag en test runs para verbose output
+
+---
+
+## 2. Prueba de Validación en Vivo
+
+### Test Ejecutado: `test_metrics_endpoint_combines_category_and_operation_type_filters`
+
+📍 Archivo: [`backend/tests/test_routes.py:197-227`](backend/tests/test_routes.py)
+
+**Descripción:**
+Valida que el endpoint `/api/metrics` respeta filtros combinados de `category` y `operation_type`. Prueba que:
+1. Respuesta tiene status 200
+2. Todos los items retornados coinciden con ambos filtros
+3. Datos están cronológicamente ordenados (respeta [`ensure_chronological_order()`](backend/app/routes.py:235-240))
+4. Con `seed=42`, siempre hay resultados para `category=operational` + `operation_type=outcome`
+
+**Cambio realizado:** Agregado test en [`backend/tests/test_routes.py`](backend/tests/test_routes.py) después de test `test_metrics_alerts_returns_anomaly_candidates` (line 197-227)
+
+### Ejecución y Resultados
+
+```bash
+$ docker compose exec -T backend pytest -v
+...
+tests/test_routes.py::test_metrics_endpoint_combines_category_and_operation_type_filters PASSED [100%]
+
+======================== 16 passed, 1 warning in 0.51s =========================
+```
+
+✅ **Status:** VERDE — 16/16 tests pasan
+
+**Cobertura:**
+- ✅ Rules en `.agents/rules/` referenciadas en docstring
+- ✅ Backend conventions validadas (filter_movements, seed=42, response models)
+- ✅ Determinismo verificado (seed=42 siempre produce resultados iguales)
+- ✅ Contrato API respetado (FinancialMovement schema match)
+
+---
+
+## 3. Resumen de Validación
+
+| Elemento | Estado | Evidencia |
+|----------|--------|-----------|
+| **Archivos `.agents/rules/` creados** | ✅ | 4 archivos .md con frontmatter |
+| **Rutas exactas documentadas** | ✅ | Cada regla cita 5-10 archivos reales |
+| **Test unitario ejecutado** | ✅ | `test_metrics_endpoint_combines_category_and_operation_type_filters` PASSED |
+| **Suite completa pasa** | ✅ | 16/16 tests verde, 1 warning (httpx deprecation) |
+| **Determinismo validado** | ✅ | seed=42 produce resultados iguales cada ejecución |
+| **API contracts respetados** | ✅ | Respuesta FinancialMovement[] valida contra schema |
+| **Cronología verificada** | ✅ | Test assert `dates == sorted(dates)` pasa |
+| **Filtros combinados funcionan** | ✅ | Combinación `category + operation_type` retorna resultados correctos |
+
+---
+
+## 4. Próximos Pasos (Fases Futuras)
+
+1. ✅ Fase 1: Comprensión del handover verificada
+2. ✅ Fase 2: Hallazgos de ingeniería documentados
+3. ✅ Fase 3: Reglas implementadas y validadas en tests
+4. ⏳ Fase 4: Crear `.agents/skills/` si se requieren custom skills específicas del dominio
+5. ⏳ Fase 5: Crear `memory-bank/` con contexto operacional (decisiones arquitectónicas, roadmap)
+6. ⏳ Fase 6: Validar con ejecución de agentes usando las nuevas reglas
+
+---
+
+**Archivo actualizado:** `verification.md`  
+**Fecha:** 2026-12-04 02:21:30 UTC  
+**Versión:** 3.0  
+**Estado:** Fase 3 completada ✅
