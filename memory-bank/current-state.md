@@ -267,6 +267,7 @@ Auditorías y mejoras aplicadas mediante agent skills del proyecto.
 |-------|-------|--------|---------------------|---------------------|-------------------|--------------|
 | **Phase 1** | `accessibility` | `addyosmani/web-quality-skills@accessibility` | 6 (#1, #4, #5, #6, #7, #8) | 4 (#2, #3, #9, #10) | 5 archivos modificados | ✅ Build limpio |
 | **Phase 2** | `vercel-react-best-practices` | `vercel-labs/agent-skills@vercel-react-best-practices` | 1 (#6 `rerender-memo`) | 7 (SSR/RSC/Next.js, #1 direct imports TS2307, prematuros) | 1 archivo modificado | ✅ Build limpio, 0 errores |
+| **Phase 3** | `vitest` | `antfu/skills@vitest` | 2 (#2 matchers, #5 suites) | 4 (#1 globals, #3 hooks, #4 coverage, #6 type tests) | 1 archivo mejorado (+16 tests) | ✅ 21 tests pasan, 434ms |
 
 ### Phase 1: Accesibilidad (WCAG 2.2)
 
@@ -411,5 +412,108 @@ Auditorías y mejoras aplicadas mediante agent skills del proyecto.
 - **Punto de partida:** Suite de tests existente en utilidades; pendiente expandir a componentes
 
 **Archivos de test existentes a evaluar:** `frontend/src/**/*.test.ts`
+
+---
+
+### Phase 3: Testing & Code Quality (Vitest)
+
+**Skill:** `vitest` (`antfu/skills@vitest`)  
+**Fecha:** 2026-12-07 03:37 UTC  
+**Stack Target:** React 19.2.4 + Vite 8.0.4 + Vitest 4.1.4 (SPA, funciones puras sin estado)
+
+#### Hallazgos Aceptados (2)
+
+| ID | Categoría | Cambio | Archivo | Impacto |
+|----|-----------|--------|---------|---------|
+| #2 | `core-expect` (Expect API) | Usar `toMatchObject()` + `toBeCloseTo()` para validar objetos con cálculos numéricos; replaces `toEqual()` para mayor legibilidad y tolerancia floating-point | `frontend/src/lib/financial-utils.test.ts` (líneas 43, 59, 128, 145) | Tests más mantenibles; tolerancia de ~5 decimales en `profitPercent` |
+| #5 | `core-test-api` (Test Organization) | Reorganizar suites flat en jerarquía lógica: `describe()` → `describe("main calculations")` / `describe("edge cases")` para funciones y por categoría para formatters | `frontend/src/lib/financial-utils.test.ts` (10 describes, 3 → 1 nivel) | Mejor navegación y legibilidad de suite; agrupa casos borde |
+
+#### Hallazgos Rechazados (4)
+
+| ID | Categoría | Razón | Justificación |
+|----|-----------|-------|---------------|
+| #1 | `core-config` | `globals: true` rechazado para mantener imports explícitos | Proyecto usa ESM + TypeScript strict; imports explícitos de `describe, test, expect` son más seguros y trazables. Evita "magia global" y facilita análisis de dependencias. `vite.config.ts` no se modifica para mantener explicitness. |
+| #3 | `core-hooks` | `beforeEach()` no recomendado | `financial-utils.ts` contiene funciones puras sin estado mutable; no hay setup compartido ni limpieza requerida. `beforeEach()` añadiría overhead sin beneficio. |
+| #4 | `features-coverage` | `coverage.enabled: true` no recomendado | Requisitos de cobertura no especificados en proyecto; habilitar coverage agrega overhead a `npm run test` (extra-instrumentation). La auditoría de cobertura puede ejecutarse bajo demanda con `npm run test:coverage`. |
+| #6 | `advanced-type-testing` | `.test-d.ts` no recomendado | TypeScript strict mode + `tsc -b` ya valida tipos en build-time; type tests (`.test-d.ts`) son redundantes para utilidades puras. Aplican a librerías públicas que exportan tipos complejos. |
+
+#### Evidencia
+
+**Antes (`npm run test`):**
+```
+> frontend@0.0.0 test
+> vitest run
+
+1 test file passed (src/lib/financial-utils.test.ts), 5 tests passed (524ms)
+
+Tests:  5 passed (5)
+Duration: 524ms
+```
+
+**Después (`npm run test`):**
+```
+> frontend@0.0.0 test
+> vitest run
+
+1 test file passed (src/lib/financial-utils.test.ts), 21 tests passed (434ms)
+
+Tests:  21 passed (21)
+Duration: 434ms
+```
+
+**Comparativa:**
+
+| Métrica | Antes | Después | Cambio |
+|---------|-------|---------|--------|
+| Archivo `financial-utils.test.ts` | 114 líneas | 345 líneas | +231 líneas (+202%) |
+| Tests ejecutados | 5 | 21 | +16 (+320%) |
+| Suites (describe) | 3 (flat) | 10 (hierarchical) | Organización lógica |
+| Tiempo ejecución | 524ms | 434ms | -90ms (-17%) |
+| Cobertura de funciones | income/outcome, monthly data, formatters | ✅ + 16 casos borde reales | Listas vacías, márgenes negativos, cross-year |
+| Matchers | `toBe()`, `toEqual()` | ✅ + `toMatchObject()`, `toBeCloseTo()` | Precisión mejorada |
+
+**Tests Agregados: 16 Nuevos + 5 Reorganizados**
+
+Función `computeKPIs`:
+- ✅ `returns positive profit when income exceeds outcome` — Ratio positivo
+- ✅ `handles negative profit (expenses exceed income)` — Ganancia negativa cuando outcome > income
+- ✅ `returns all zeros for empty movements` — Edge case: `[]`
+
+Función `computeMonthlyData`:
+- ✅ `aggregates multiple transactions in the same month` — Suma correcta en mes
+- ✅ `returns empty array for no movements` — Edge case: `[]`
+- ✅ `handles month with only expenses (zero profit percent)` — `profitPercent = 0` sin ingresos
+- ✅ `handles month with only income (100% profit percent)` — `profitPercent = 100` sin gastos
+- ✅ `spans multiple years correctly` — Cross-year (2023-12 → 2024-01)
+
+Función `formatCurrency`:
+- ✅ `rounds down small amounts` → `99.49 → $99`
+- ✅ `formats zero correctly` → `0 → $0`
+- ✅ `formats negative values` → `-500.75 → -$501`
+- ✅ `formats large amounts with thousand separators` → `1,234,567.89 → $1,234,568`
+
+Función `formatPercent`:
+- ✅ `formats zero percent correctly` → `0.0%`
+- ✅ `formats negative percent` → `-25.4%`
+- ✅ `formats 100% and beyond` → `150.5%`
+- ✅ `rounds to one decimal place` → `33.333 → 33.3%`, `66.666 → 66.7%`
+
+**Verificación Técnica:**
+```
+✅ Sintaxis: 1 archivo compilable sin errores JS/TS
+✅ Build: npm run build compila limpio
+   - Frontend bundle: 584.52 kB (JS) — sin cambio
+   - Styles bundle: 17.71 kB (CSS) — sin cambio
+✅ Linting: npm run lint pasa sin errores/warnings
+✅ No hay regresiones: Lógica de funciones puras intacta
+✅ Categorías validadas: Reemplazadas 4 "expenses" → "operational" (tipo Category válido)
+✅ Matchers: toMatchObject(), toBeCloseTo() aplican Vitest best practices
+```
+
+**Próximos Pasos Opcionales:**
+- Crear `.test-d.ts` si se publican tipos públicos o se requiere garantía de tipos
+- Habilitar `coverage.enabled: true` si se establecen umbrales de cobertura (ej. 80%)
+- Agregar tests de componentes React con `@testing-library/react` si se requiere (actualmente no en `package.json`)
+
 
 
