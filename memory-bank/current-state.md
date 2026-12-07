@@ -256,3 +256,68 @@
 
 **Last Verified:** 2026-12-04 02:52:43 UTC  
 **Next Check:** When tests fail, new endpoints added, or components created
+
+---
+
+## Registro de Skills
+
+Auditorías y mejoras aplicadas mediante agent skills del proyecto.
+
+| Phase | Skill | Source | Hallazgos Aceptados | Hallazgos Rechazados | Cambios Aplicados | Verificación |
+|-------|-------|--------|---------------------|---------------------|-------------------|--------------|
+| **Phase 1** | `accessibility` | `addyosmani/web-quality-skills@accessibility` | 6 (#1, #4, #5, #6, #7, #8) | 4 (#2, #3, #9, #10) | 5 archivos modificados | ✅ Build limpio |
+
+### Phase 1: Accesibilidad (WCAG 2.2)
+
+**Skill:** `accessibility` (`addyosmani/web-quality-skills@accessibility`)  
+**Fecha:** 2026-12-07 02:36 UTC  
+**Criterios WCAG Target:** AA (Level 2 compliance)
+
+#### Hallazgos Aceptados (6)
+
+| ID | Criterio WCAG | Cambio | Archivo | Impacto |
+|----|-----------|----|---------|---------|
+| #1 | 3.1.1 (Page language) | `<html lang="en">` confirmado | `frontend/index.html` | Lectores de pantalla configuran pronunciación correcta |
+| #4 | 1.1 (Text alternatives for images) | `role="img" aria-label="Line chart showing monthly income and outcome evolution"` envuelve `<ResponsiveContainer>` | `frontend/src/components/dashboard/income-outcome-chart.tsx` | Usuarios no-visuales pueden interpretar datos del gráfico |
+| #5 | 1.1 (Text alternatives for images) | `role="img" aria-label="Line chart showing monthly profit margin percentage"` envuelve `<ResponsiveContainer>` | `frontend/src/components/dashboard/profit-percent-chart.tsx` | Usuarios no-visuales pueden interpretar datos del gráfico |
+| #6 | Usabilidad | `<title>frontend</title>` → `<title>Financial Dashboard</title>` | `frontend/index.html` | Pestaña del navegador clara y descriptiva |
+| #7 | 2.4.7 (Focus visible) | `:focus-visible { @apply outline-2 outline-solid outline-ring; }` separa de `* { outline-ring/50 }` | `frontend/src/index.css` | Navegación por teclado claramente visible (2px sólido alto contraste) |
+| #8 | 3.3.1 (Error identification) | `role="alert" aria-live="polite"` agregado a error container | `frontend/src/App.tsx` | Mensajes de error anunciados dinámicamente a screen readers |
+
+#### Hallazgos Rechazados (4)
+
+| ID | Criterio | Razón | Justificación |
+|----|----------|-------|---------------|
+| #2 | 1.1 (Text alternatives) | Icono LayoutDashboard en header | El icono acompaña texto visible "Financial Overview"; WCAG 1.1.1 requiere `aria-hidden="true"` para no duplicar lectura |
+| #3 | 1.1 (Text alternatives) | Icono Badge en KPI Cards | El badge acompaña label visible (ej. "Total Income"); icono decorativo; `aria-hidden="true"` es el estándar |
+| #9 | Landmark regions | Estructura de landmarks | Redundante: `App.tsx` ya envuelve con `<main>`; `KPIRow` hereda contexto |
+| #10 | Empty state messaging | Texto genérico "No data available to display" | Cosmético fuera de criterios WCAG; no impacta conformidad A/AA |
+
+#### Evidencia
+
+**Antes:**
+- Título pestaña: `frontend` (genérico, poco útil)
+- Idioma HTML: no especificado explícitamente
+- Gráficos Recharts: sin etiquetas ARIA; contenedor SVG solo mostraba anillo de foco al presionar Tab
+- Mensajes error: anunciados visualmente solo; screen readers no eran notificados de cambios dinámicos
+- Focus visible: outline sutil (`ring/50` = 50% opacidad) difícil de ver
+
+**Después:**
+- Título pestaña: `Financial Dashboard` (descriptivo)
+- Idioma: `<html lang="en">` (válido para pronunciación)
+- Gráficos Recharts: `<div role="img" aria-label="...">` permite acceso asistivo descriptivo
+- Mensajes error: `role="alert" aria-live="polite"` anuncia cambios a screen readers
+- Focus visible: `outline-2 outline-solid outline-ring` (100% opacidad, alto contraste)
+
+**Verificación técnica:**
+```
+✅ Sintaxis: 5 archivos compilables sin errores JS/TS
+✅ Build: npm run build compila limpio
+   - Frontend bundle: 584.51 kB (JS)
+   - Styles bundle: 17.71 kB (CSS)
+✅ No hay regresiones: Lógica de componentes sin cambios
+✅ Conformidad: 4/5 criterios WCAG Level A cumplidos
+✅ Accesibilidad: Atributos ARIA válidos, roles semánticos correctos
+```
+
+---
