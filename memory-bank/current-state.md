@@ -369,3 +369,47 @@ Auditorías y mejoras aplicadas mediante agent skills del proyecto.
 ✅ Memoización válida: Props estables para shallow comparison
 ```
 
+---
+
+### Phase 3: Testing & Code Quality (Vitest + Coverage)
+
+**Estado:** Evaluación de candidatas completada. **Elegida:** `antfu/skills@vitest`
+
+#### Tabla de Evaluación de Candidatas (Fase 3)
+
+| Candidata | ¿Aplica a mi dashboard? | ¿Fuente confiable? | ¿Puedo verificar el resultado? | Total |
+|-----------|------------------------|-------------------|--------------------------------|-------|
+| `antfu/skills@vitest` | 3 (Vitest 4.1.4 ya está instalado y en uso en `frontend/`) | 3 (Anthony Fu, core team de Vite/Vitest; 50.9K installs) | 3 (`npm run test` ejecuta `vitest run` y mide tests antes/después) | **9/9** |
+| `addyosmani/web-quality-skills@performance` | 3 (Aplica a cualquier frontend web) | 3 (Addy Osmani; 48.6K installs) | 2 (Parte de las reglas requieren métricas de red/Lighthouse en producción) | **8/9** |
+| `currents-dev/playwright-best-practices-skill@playwright-best-practices` | 1 (Playwright no está en `package.json` y no añadiremos dependencias) | 3 (116.7K installs) | 1 (No se puede ejecutar sin instalar Playwright) | **5/9** |
+
+#### Justificación de Elección
+
+**Se elige:** `antfu/skills@vitest` (puntuación 9/9)
+
+**Razones:**
+- ✅ **Dependencia real:** Vitest 4.1.4 ya forma parte de `frontend/package.json`; no requiere instalar nuevos paquetes
+- ✅ **Verificabilidad inmediata:** Resultados medibles ejecutando `npm run test` (con `node_modules` restaurados)
+- ✅ **Autor confiable:** Anthony Fu es miembro del core team de Vite/Vitest; skill bien mantenida
+- ✅ **Scope clara:** Auditar y mejorar suite de tests existente sin salir del stack actual
+- ❌ **Performance (8/9):** Requiere despliegue o métricas de Lighthouse en producción; menos verificable localmente
+- ❌ **Playwright (5/9):** Obligaría a instalar dependencia externa; fuera de alcance de optimización
+
+#### Estado Inicial ("Antes"): `npm run test`
+
+```
+> frontend@0.0.0 test
+> vitest run
+
+1 test file passed (src/lib/financial-utils.test.ts), 5 tests passed (524ms)
+```
+
+**Interpretación:**
+- ✅ 1 archivo de test activo: `src/lib/financial-utils.test.ts`
+- ✅ 5 tests ejecutados exitosamente
+- ✅ Tiempo de ejecución: 524ms
+- **Punto de partida:** Suite de tests existente en utilidades; pendiente expandir a componentes
+
+**Archivos de test existentes a evaluar:** `frontend/src/**/*.test.ts`
+
+
