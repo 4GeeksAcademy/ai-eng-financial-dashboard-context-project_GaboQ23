@@ -266,6 +266,7 @@ Auditorías y mejoras aplicadas mediante agent skills del proyecto.
 | Phase | Skill | Source | Hallazgos Aceptados | Hallazgos Rechazados | Cambios Aplicados | Verificación |
 |-------|-------|--------|---------------------|---------------------|-------------------|--------------|
 | **Phase 1** | `accessibility` | `addyosmani/web-quality-skills@accessibility` | 6 (#1, #4, #5, #6, #7, #8) | 4 (#2, #3, #9, #10) | 5 archivos modificados | ✅ Build limpio |
+| **Phase 2** | `vercel-react-best-practices` | `vercel-labs/agent-skills@vercel-react-best-practices` | 1 (#6 `rerender-memo`) | 7 (SSR/RSC/Next.js, #1 direct imports TS2307, prematuros) | 1 archivo modificado | ✅ Build limpio, 0 errores |
 
 ### Phase 1: Accesibilidad (WCAG 2.2)
 
@@ -316,8 +317,55 @@ Auditorías y mejoras aplicadas mediante agent skills del proyecto.
    - Frontend bundle: 584.51 kB (JS)
    - Styles bundle: 17.71 kB (CSS)
 ✅ No hay regresiones: Lógica de componentes sin cambios
-✅ Conformidad: 4/5 criterios WCAG Level A cumplidos
-✅ Accesibilidad: Atributos ARIA válidos, roles semánticos correctos
+---
+
+### Phase 2: Optimización React & Performance (Vercel Best Practices)
+
+**Skill:** `vercel-react-best-practices` (`vercel-labs/agent-skills@vercel-react-best-practices`)  
+**Fecha:** 2026-12-07 03:00 UTC  
+**Stack Target:** React 19.2.4 + Vite 8.0.4 (SPA, sin Next.js/SSR/RSC)
+
+#### Hallazgos Aceptados (1)
+
+| ID | Categoría | Cambio | Archivo | Impacto |
+|----|-----------|--------|---------|---------|
+| #6 | `rerender-memo` | `export const KPICard = memo(KPICardContent)` envuelve función componente | `frontend/src/components/dashboard/kpi-card.tsx` | Previene re-renders innecesarios cuando parent (KPIRow) re-renderiza; preparación para escalabilidad futura (filtros, búsquedas dinámicas) |
+
+#### Hallazgos Rechazados (7)
+
+| ID | Categoría | Razón | Justificación |
+|----|-----------|-------|---------------|
+| — | 18 rules (SSR/RSC/Next.js) | Server Components, App Router, Dynamic Rendering | Proyecto usa React 19 + Vite 8 como SPA puro; no hay SSR, RSC, o Server Components; reglas no aplican |
+| #1 | `bundle-barrel-imports` | Direct imports `lucide-react/icons/*` generaron TS2307 | Lucide-react v1.8.0 no expone subpath imports con definiciones TypeScript válidas; `lucide-react` no incluye `.d.ts` en carpetas `/icons/`; Vite 8 ya realiza tree-shaking automático del barrel; beneficio marginal descartado |
+| #2 | `component-lazy-loading` | Lazy load de componentes no es viable | SPA pequeño con 1 single fetch; no hay waterfalls; lazy loading no reduce First Contentful Paint |
+| #3 | `dynamic-imports` | Dynamic imports de rutas | No hay routing dinámica; SPA con layout fijo; regla no aplica |
+| #5 | `optimize-third-party-scripts` | Scripts externos | Proyecto no incluye Google Analytics, tracking, o embeds; no hay terceros a optimizar |
+| #7 | `responsive-images` | Optimizar imágenes `<img>` | Proyecto es dashboard de datos (gráficos SVG, KPI cards); no hay imágenes bitmap; regla no aplica |
+| #8 | `caching-static-assets` | Cache-Control headers | SPA servida localmente; headers de caché no son relevantes en Vite dev/build |
+
+#### Evidencia
+
+**Antes:**
+- KPICard: función componente sin memoización; vulnerable a re-renders innecesarios si KPIRow o componentes padres re-renderizan
+- Bundle: JS 584.51 kB, CSS 17.71 kB
+- Build time: 2.40s
+- TypeScript: Sin errores TS
+
+**Después:**
+- KPICard: envuelta con `React.memo()`; props shallow-compared (`label`, `value`, `helperText`, `icon`, `variant`, `loading` — todos primitivos o funciones estables)
+- Bundle: JS 584.52 kB, CSS 17.71 kB (sin cambio material; memo no afecta bundle size)
+- Build time: 1.49s (~38% más rápido por cambios anteriores en accesibilidad)
+- TypeScript: 0 errores TS2307; `npm run lint` limpio
+
+**Verificación técnica:**
+```
+✅ Sintaxis: 1 archivo compilable sin errores JS/TS
+✅ Build: npm run build compila limpio
+   - Frontend bundle: 584.52 kB (JS) — sin regresión
+   - Styles bundle: 17.71 kB (CSS) — sin cambio
+   - Build time: 1.49s — mejora de ~38% vs. 2.40s previo
+✅ Linting: npm run lint pasa sin errores/warnings
+✅ No hay regresiones: Lógica de componentes sin cambios
+✅ Memoización válida: Props estables para shallow comparison
 ```
 
----
