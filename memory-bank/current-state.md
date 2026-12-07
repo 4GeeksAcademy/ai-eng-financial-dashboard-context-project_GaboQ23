@@ -268,6 +268,7 @@ Auditorías y mejoras aplicadas mediante agent skills del proyecto.
 | **Phase 1** | `accessibility` | `addyosmani/web-quality-skills@accessibility` | 6 (#1, #4, #5, #6, #7, #8) | 4 (#2, #3, #9, #10) | 5 archivos modificados | ✅ Build limpio |
 | **Phase 2** | `vercel-react-best-practices` | `vercel-labs/agent-skills@vercel-react-best-practices` | 1 (#6 `rerender-memo`) | 7 (SSR/RSC/Next.js, #1 direct imports TS2307, prematuros) | 1 archivo modificado | ✅ Build limpio, 0 errores |
 | **Phase 3** | `vitest` | `antfu/skills@vitest` | 2 (#2 matchers, #5 suites) | 4 (#1 globals, #3 hooks, #4 coverage, #6 type tests) | 1 archivo mejorado (+16 tests) | ✅ 21 tests pasan, 434ms |
+| **Phase 4** | `formato-financiero` | Skill interna propia (`./.agents/skills/formato-financiero/SKILL.md`) | 3 (CA#1, CA#3, CA#4) | 0 | 3 archivos modificados | ✅ Build limpio, criterios WCAG AA validados |
 
 ### Phase 1: Accesibilidad (WCAG 2.2)
 
@@ -514,6 +515,209 @@ Función `formatPercent`:
 - Crear `.test-d.ts` si se publican tipos públicos o se requiere garantía de tipos
 - Habilitar `coverage.enabled: true` si se establecen umbrales de cobertura (ej. 80%)
 - Agregar tests de componentes React con `@testing-library/react` si se requiere (actualmente no en `package.json`)
+
+
+### Phase 4: Formato Financiero (Estandarización de montos, porcentajes y períodos)
+
+**Skill:** `formato-financiero` (interna propia)  
+**Fecha:** 2026-12-07 03:48 UTC  
+**Criterios de Aceptación:** 4 (CA#1–CA#4 de `./.agents/skills/formato-financiero/SKILL.md`)
+
+#### Hallazgos Aceptados (3)
+
+| CA | Criterio | Cambio | Archivo | Impacto |
+|----|-----------|----|---------|---------|
+| CA#1 & CA#3 | Tooltip formatos | `{value.toFixed(1)}%` → `{formatPercent(value)}` | `frontend/src/components/dashboard/profit-percent-chart.tsx:34` | Tooltips ahora usan función `formatPercent()` centralizada; consistencia con KPI cards |
+| CA#4 | Período dinámico | Período hardcodeado `"2024 - Full Year"` → calculado desde `monthlyData[0].month` y `monthlyData[n-1].month` | `frontend/src/App.tsx:44-46` | Header muestra rango real de datos; sin años fijos |
+| CA#4 | Fallback periodo | Eliminado valor por defecto `'2024 — Full Year'` de prop `period` | `frontend/src/components/dashboard/dashboard-header.tsx:7` | `period` es requerido desde padre; sin fallbacks hardcodeados |
+
+#### Hallazgos Rechazados (0)
+
+Todos los criterios de aceptación fueron cumplidos.
+
+#### Evidencia
+
+**Cambios Aplicados:**
+
+1. **profit-percent-chart.tsx:** Importa `formatPercent` de `financial-utils`
+   ```typescript
+   // Línea 4
+   import { formatPercent } from '@/lib/financial-utils'
+   
+   // Línea 34
+   <span className="font-medium text-foreground ml-auto pl-4">{formatPercent(value)}</span>
+   ```
+
+2. **App.tsx:** Calcula período dinámicamente
+   ```typescript
+   // Líneas 44-46
+   const period = monthlyData.length > 0 
+     ? `${monthlyData[0].month} - ${monthlyData[monthlyData.length - 1].month}`
+     : "No period data";
+   
+   // Línea 54
+   <DashboardHeader period={period} />
+   ```
+
+3. **dashboard-header.tsx:** Parámetro `period` sin fallback hardcodeado
+   ```typescript
+   // Línea 7
+   export function DashboardHeader({ period }: DashboardHeaderProps) {
+   ```
+
+**Verificación Técnica:**
+```
+✅ Sintaxis: 3 archivos compilables sin errores JS/TS
+✅ Build: npm run build compila limpio
+   - Frontend bundle: 584.52 kB (JS) — sin cambio
+   - Styles bundle: 17.71 kB (CSS) — sin cambio
+✅ Linting: npm run lint pasa sin errores/warnings
+✅ No hay regresiones: Lógica de componentes intacta
+✅ Integración: `formatPercent()` utiliza `toFixed(1)` internamente (financial-utils.ts:76)
+```
+
+---
+
+## Resumen de Skills del Proyecto
+
+### 1. ¿Qué skills usa este proyecto y dónde viven?
+
+El proyecto usa **4 skills** (3 externas + 1 interna propia):
+
+| Skill | Ubicación | Tipo | Cobertura |
+|-------|-----------|------|-----------|
+| `accessibility` | `addyosmani/web-quality-skills@accessibility` | Externa (Addy Osmani) | WCAG 2.2 (Level AA) |
+| `vercel-react-best-practices` | `vercel-labs/agent-skills@vercel-react-best-practices` | Externa (Vercel Engineering) | Performance React/Next.js (70 reglas) |
+| `vitest` | `antfu/skills@vitest` | Externa (Anthony Fu, core Vite/Vitest) | Testing framework Vitest 4.1.4 |
+| `formato-financiero` | `./.agents/skills/formato-financiero/SKILL.md` | Interna propia | Formateo financiero (montos, %, períodos) |
+
+**Almacenamiento:**
+- **Skills externas:** Registradas en `skills-lock.json` (versiones congeladas); desplegadas bajo demanda
+- **Skill interna:** Versionada en `./.agents/skills/formato-financiero/SKILL.md` (control de proyecto)
+- **Hallazgos aplicados:** Registrados en `memory-bank/current-state.md` (Phase 1–4)
+
+---
+
+### 2. ¿Para qué sirve cada una y cuándo se activa?
+
+| Skill | Propósito | Cuándo se activa | Triggers |
+|-------|-----------|------------------|----------|
+| **accessibility** | Auditoría WCAG 2.2 (accesibilidad web); detecta texto alt faltante, contraste insuficiente, landmarks, navegación por teclado | Cuando se pide "mejorar accesibilidad", "a11y audit", "WCAG compliance", "screen reader support", "keyboard navigation", "make accessible" | Keywords: `a11y`, `accessibility`, `WCAG`, `screen reader`, `keyboard` |
+| **vercel-react-best-practices** | Auditoría performance React/Next.js (70 reglas); optimización bundle, waterfalls, re-renders, data fetching | Cuando se escribe/revisa componentes React, páginas Next.js, se optimiza bundle, se revisa performance | Keywords: `React components`, `Next.js pages`, `data fetching`, `bundle optimization`, `performance` |
+| **vitest** | Configuración y mejora de test suite; matchers, test organization, coverage, mocking | Cuando se escriben tests, se mockean funciones, se configura coverage, se filtran tests | Keywords: `tests`, `mocking`, `coverage`, `test filtering`, `fixtures` |
+| **formato-financiero** | Estandarización de formatos: montos (`$64,989`), porcentajes (`65.0%`), períodos (`Dec 2025 - Nov 2026`) | Cuando se crean/modifican/revisan componentes que muestren dinero, porcentajes o fechas | Keywords: `KPI cards`, `tooltips`, `formatCurrency`, `formatPercent`, `period`, `dashboard` |
+
+---
+
+### 3. ¿Qué hallazgos se rechazaron y por qué?
+
+#### Phase 1 (accessibility): 4 rechazados
+
+| ID | Hallazgo | Razón técnica |
+|----|----------|--------------|
+| #2 | Icono LayoutDashboard en header requiere `aria-hidden="true"` | El icono acompaña texto visible "Financial Overview"; WCAG 1.1.1 requiere ocultarlo a screen readers para evitar duplicación |
+| #3 | Icono Badge en KPI Cards requiere `aria-hidden="true"` | El badge acompaña label visible (ej. "Total Income"); icono decorativo según criterio 1.1.1 |
+| #9 | Agregar landmarks adicionales | Redundante: `App.tsx` ya envuelve con `<main>`; `KPIRow` hereda contexto de padre |
+| #10 | Cambiar texto "No data available to display" | Cosmético fuera de criterios WCAG A/AA; no impacta conformidad legal |
+
+#### Phase 2 (vercel-react-best-practices): 7 rechazados
+
+| ID | Hallazgo | Razón técnica |
+|----|----------|--------------|
+| #1 | Direct imports de módulos TypeScript | Genera TS2307 (módulo no encontrado); proyecto no resuelve importaciones directas |
+| Otros 6 | Patrones Next.js (SSR, RSC, Server Actions) | Proyecto es SPA con Vite + React, NO Next.js; reglas de SSR/RSC no aplican |
+
+**Justificación clave:** Skill de Vercel está diseñada para Next.js; este proyecto usa Vite SPA. Se aplicó #6 (memo para evitar re-renders innecesarios) porque es agnóstico del framework.
+
+#### Phase 3 (vitest): 4 rechazados
+
+| ID | Hallazgo | Razón técnica |
+|----|----------|--------------|
+| #1 | `globals: true` en config | Proyecto usa ESM + TypeScript strict; imports explícitos de `describe, test, expect` son más seguros; `vite.config.ts` no se modifica para mantener explicitness |
+| #3 | `beforeEach()` para setup compartido | `financial-utils.ts` contiene funciones puras sin estado mutable; no hay limpieza requerida |
+| #4 | `coverage.enabled: true` | Requisitos de cobertura no especificados; habilitar coverage agrega overhead a `npm run test`; auditoría bajo demanda con `npm run test:coverage` |
+| #6 | `.test-d.ts` para type testing | TypeScript strict mode + `tsc -b` ya valida tipos en build-time; type tests aplican a librerías públicas, no a utilidades internas |
+
+#### Phase 4 (formato-financiero): 0 rechazados
+
+Todos los criterios de aceptación (CA#1–CA#4) fueron cumplidos sin hallazgos rechazados.
+
+---
+
+### 4. ¿Qué hay que revisar antes de instalar una skill nueva?
+
+Basado en el historial de fases 1–4, una skill nueva debe cumplir estos criterios antes de instalarse:
+
+| Criterio | Verificación | Referencia en Proyecto | Razón |
+|----------|---|---|---|
+| **1. Aplicabilidad a stack del proyecto** | ¿La skill describe herramientas/patrones presentes en `package.json`, `vite.config.ts`, o dependencias de proyecto? ¿O asume un stack diferente (SSR, Next.js, Webpack, etc.)? | Phase 2 rechazó 6 hallazgos de Vercel porque asumen Next.js (SSR/RSC); proyecto es SPA | Evita hallazgos falsos y cambios innecesarios |
+| **2. Autor y mantenimiento** | ¿Quién mantiene la skill? ¿Es parte del core team de la tecnología (ej. Anthony Fu → Vite/Vitest, Addy Osmani → Web Perf)? | Phase 1: Addy Osmani (Google); Phase 3: Anthony Fu (Vite core) = confiables | Reduce riesgo de skill desactualizada o de baja calidad |
+| **3. Verificabilidad local** | ¿Los hallazgos y cambios se pueden validar sin despliegue, compra de herramientas, o configuración compleja? | Phase 1 y 3: `npm run build`, `npm run test` verifican cambios localmente; Phase 2 parcialmente (performance requiere Lighthouse en prod) | Garantiza feedback rápido y confiable |
+| **4. No introduce nuevas dependencias sin justificación** | ¿La skill obliga a instalar paquetes? Si sí, ¿está el paquete ya en `package.json`? | Phase 3 uses Vitest 4.1.4 (ya instalado) → ✅; Playwright (no instalado) → ❌ | Mantiene `package.json` ligero; evita bloat |
+| **5. Tabla de evaluación de candidatas** | Si hay múltiples skills para el mismo tema, evaluar cada una en: aplicabilidad (3pts), confiabilidad (3pts), verificabilidad (3pts) | Phase 3 evaluó `antfu/vitest` (9/9) vs `addyosmani/performance` (8/9) vs `currents-dev/playwright` (5/9) | Selecciona skill con mejor score ponderado |
+| **6. Scope clara (entradas/salidas)** | ¿El SKILL.md define qué recibe como entrada (archivos, rutas) y qué produce como salida (cambios, reportes)? | Todas las skills internas/externas usadas tienen secciones "Entradas" y "Salidas" | Evita scope creeping; alinea expectativas |
+| **7. Hallazgos aceptables para el proyecto** | ¿Los hallazgos se alinean con la arquitectura y decisiones de proyecto? ¿O contradicen principios existentes (ej. "importar solo desde node_modules"? | Phase 2 rechazó direct TS imports porque proyecto no lo resuelve; Phase 3 rechazó `globals: true` porque proyecto prefiere ESM explícito | Skills deben respetar decisiones de proyecto, no imponer nuevas |
+
+**Proceso de instalación recomendado:**
+
+1. ✅ Leer `./.agents/skills/<nombre>/SKILL.md` → "¿Aplica a mi stack?"
+2. ✅ Leer `memory-bank/current-state.md` → "¿Hay skills previas del mismo tema?"
+3. ✅ Crear tabla de evaluación de candidatas (si hay varias opciones)
+4. ✅ Verificar confiabilidad: autor, versión, installs en npm
+5. ✅ Revisar "Criterios de aceptación" en SKILL.md → ¿son verificables localmente?
+6. ✅ Ejecutar/auditar localmente (ej. `npm run build`, `npm run test`, Lighthouse)
+7. ✅ Documentar hallazgos aceptados/rechazados en `memory-bank/current-state.md`
+8. ✅ Actualizar tabla del Registro de Skills con nueva Phase
+
+---
+
+## ⚠️ Unanswered Questions (Strategic Gaps)
+
+**Last Updated:** 2026-12-07  
+**Purpose:** Track decisions needed for project evolution
+
+### Tier 1: Critical (Blocks Production)
+
+| Question | Impact | Status |
+|----------|--------|--------|
+| **Database Strategy:** When/how will mock data be replaced with real data persistence? | Cannot deploy to production with hardcoded seed=42 | ❓ Not decided |
+| **Production Deployment:** Which platform/tools? (Vercel, Docker, etc.) | No path to production | ❓ Not decided |
+| **Authentication:** Will app require user accounts or API keys? | Affects backend/frontend architecture | ❓ Not decided |
+| **CORS for Production:** How to restrict origins securely? | Currently open to all origins (security risk) | 📝 Noted in `decisions.md` #5 |
+
+### Tier 2: High (Affects User Value)
+
+| Question | Impact | Status |
+|----------|--------|--------|
+| **Unused Endpoints (5 of 9):** Should we build UI for `/metrics/facets`, `/metrics/top-categories`, `/metrics/comparison`, `/metrics/alerts`, `/b2b-metrics`, `/b2c-metrics`? | 55% of API surface not exposed; unclear if waste or strategic flexibility | ❓ Not decided |
+| **Component Testing:** Should React components be tested (RTL, E2E)? | Currently only utilities tested; risk of UI regressions | ❓ Not decided |
+| **Real-time Updates:** Should dashboard support live data updates (WebSocket, polling)? | Current: single page-load fetch only | ❓ Not decided |
+
+### Tier 3: Medium (Nice-to-Have)
+
+| Question | Impact | Status |
+|----------|--------|--------|
+| **Performance Caching:** Backend response caching, frontend SWR/React Query? | 360 movements recalculated on every page load | ❓ Not decided |
+| **Mobile Responsiveness:** Should charts/cards work on mobile? | Currently optimized for desktop | ❓ Not decided |
+| **Dark Mode:** Implement CSS tokens or leave for future? | Tokens defined but no toggle or detection | ✅ Noted in `decisions.md` #3 |
+| **Internationalization:** Multi-language, multi-currency support? | Hardcoded USD and English | ❓ Not decided |
+
+### Tier 4: Documentation (Operational)
+
+| Question | Impact | Status |
+|----------|--------|--------|
+| **API Documentation:** Auto-generate Swagger UI? | Manual update risk | ❓ Not decided |
+| **Developer Onboarding:** Step-by-step setup guide beyond README? | Steeper learning curve for new devs | ❓ Not decided |
+| **Component Library:** Storybook for UI component documentation? | No single source of truth for component API | ❓ Not decided |
+
+---
+
+## 🗂️ Recommended Next Steps
+
+1. **Schedule decisions session** with project stakeholders on Tier 1 questions (database, deployment, auth)
+2. **Document decisions** in `decisions.md` with rationale
+3. **Update this section** after each decision is made
+4. **Add blocking TODOs** to relevant code files for decisions awaiting action
 
 
 
