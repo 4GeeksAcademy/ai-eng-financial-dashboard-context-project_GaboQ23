@@ -110,8 +110,13 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
+  
+  :focus-visible {
+    @apply outline-2 outline-solid outline-ring;
+  }
+  
   body {
     @apply bg-background text-foreground;
   }
